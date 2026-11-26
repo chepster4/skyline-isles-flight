@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skyline Isles — Coral Run</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #0b1e33; font-family: "Segoe UI", Verdana, sans-serif; }
+  #scene { position: fixed; inset: 0; }
+  #scene canvas { display: block; }
+  .hud { position: fixed; z-index: 5; color: #eaf6ff; pointer-events: none;
+    text-shadow: 0 1px 3px rgba(0,0,0,.85), 0 0 8px rgba(0,0,0,.6); }
+  #hud-flight { top: 14px; left: 16px; font-size: 15px; line-height: 1.5; }
+  #hud-flight .big { font-size: 30px; font-weight: 700; letter-spacing: .5px; }
+  #hud-flight .lbl { font-size: 11px; letter-spacing: 2px; color: #9fd8ff; }
+  #hud-flight .row { display: flex; gap: 26px; }
+  #hud-mission { top: 14px; right: 16px; text-align: right; font-size: 15px; line-height: 1.55; max-width: 480px; }
+  #hud-mission .title { font-size: 19px; font-weight: 700; color: #ffe9a8; }
+  #hud-mission .sub { color: #cfe9ff; }
+  #hud-bars { left: 16px; bottom: 16px; width: 210px; font-size: 12px; letter-spacing: 1px; }
+  .bar { height: 12px; border: 1px solid rgba(255,255,255,.55); background: rgba(0,0,0,.45);
+    margin: 3px 0 9px; border-radius: 2px; overflow: hidden; }
+  .bar > div { height: 100%; }
+  #throttle-fill { background: linear-gradient(90deg, #37d67a, #ffe14d); width: 0%; }
+  #fuel-fill { background: linear-gradient(90deg, #ffb347, #ff5a3c); width: 100%; }
+  #fuel-fill.low { background: #ff3b30; }
+  #hud-score { right: 16px; bottom: 16px; text-align: right; font-size: 14px; line-height: 1.5; }
+  #hud-score .big { font-size: 26px; font-weight: 700; color: #ffe9a8; }
+  #crosshair { left: 50%; top: 46%; width: 34px; height: 34px; margin: -17px 0 0 -17px;
+    border: 2px solid rgba(255,255,255,.65); border-radius: 50%; box-shadow: 0 0 6px rgba(0,0,0,.6); }
+  #crosshair::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px;
+    margin: -2px 0 0 -2px; background: #fff; border-radius: 50%; }
+  #banner { left: 50%; top: 22%; transform: translateX(-50%); text-align: center;
+    font-size: 30px; font-weight: 700; color: #fff; letter-spacing: 1px; display: none; }
+  #banner small { display: block; font-size: 16px; font-weight: 400; color: #d6ecff; margin-top: 6px; }
+  #panel { position: fixed; z-index: 6; left: 50%; bottom: 8px; transform: translateX(-50%);
+    pointer-events: none; border: 2px solid rgba(20,40,70,.9); border-radius: 10px;
+    box-shadow: 0 0 0 2px rgba(255,255,255,.12), 0 6px 24px rgba(0,0,0,.55); background: #101c2c; }
+  #help { right: 16px; top: 96px; font-size: 12.5px; line-height: 1.7; color: #d6ecff;
+    background: rgba(0,0,0,.35); padding: 8px 12px; border-radius: 8px; }
+  #overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center;
+    justify-content: center; background: rgba(4, 18, 36, .55); color: #eaf6ff; text-align: center; }
+  #overlay .card { max-width: 640px; padding: 28px 34px; background: rgba(6, 26, 48, .92);
+    border: 1px solid rgba(159, 216, 255, .4); border-radius: 14px;
+    box-shadow: 0 12px 48px rgba(0,0,0,.6); }
+  #overlay h1 { margin: 0 0 4px; font-size: 40px; letter-spacing: 2px; color: #ffe9a8; }
+  #overlay h2 { margin: 0 0 14px; font-size: 16px; font-weight: 400; color: #9fd8ff; letter-spacing: 3px; }
+  #overlay p { font-size: 15px; line-height: 1.65; margin: 8px 0; }
+  #overlay .keys { font-size: 13.5px; color: #cfe9ff; }
+  #overlay button { margin-top: 16px; font-size: 19px; font-weight: 700; padding: 12px 34px;
+    border: 0; border-radius: 8px; cursor: pointer; color: #06233d;
+    background: linear-gradient(180deg, #ffe14d, #ffb347); box-shadow: 0 4px 16px rgba(0,0,0,.5); }
+  #overlay button:hover { filter: brightness(1.08); }
+  #toast { left: 50%; bottom: 118px; transform: translateX(-50%); font-size: 15px;
+    color: #ffe9a8; display: none; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+
+<div id="hud-flight" class="hud">
+  <div class="row">
+    <div><div class="lbl">ALTITUDE</div><div class="big"><span id="hud-alt">0</span> <span style="font-size:15px">FT</span></div></div>
+    <div><div class="lbl">AIRSPEED</div><div class="big"><span id="hud-spd">0</span> <span style="font-size:15px">KT</span></div></div>
+    <div><div class="lbl">HEADING</div><div class="big"><span id="hud-hdg">000</span>&deg;</div></div>
+  </div>
+  <div style="margin-top:4px">VERT <span id="hud-vs">+0</span> FT/MIN &nbsp;·&nbsp; <span id="hud-view">CHASE CAM</span></div>
+</div>
+
+<div id="hud-mission" class="hud">
+  <div class="title" id="hud-mission-title">CORAL RUN</div>
+  <div class="sub" id="hud-mission-sub">Fly the rings, then land on runway 09</div>
+  <div class="sub">RINGS <b id="hud-rings" style="color:#ffe9a8">0 / 5</b> &nbsp;·&nbsp; TIME <b id="hud-time">0:00</b></div>
+</div>
+
+<div id="hud-bars" class="hud">
+  <div>THROTTLE <span id="hud-thr">0%</span></div>
+  <div class="bar"><div id="throttle-fill"></div></div>
+  <div>FUEL <span id="hud-fuel">100%</span></div>
+  <div class="bar"><div id="fuel-fill"></div></div>
+</div>
+
+<div id="hud-score" class="hud">
+  <div>SCORE</div>
+  <div class="big" id="hud-score-val">0</div>
+  <div id="hud-status">AIRBORNE</div>
+</div>
+
+<div id="crosshair" class="hud"></div>
+<div id="banner" class="hud"></div>
+<div id="toast" class="hud"></div>
+<canvas id="panel" width="560" height="118"></canvas>
+
+<div id="help" class="hud">
+  <b>CONTROLS</b><br>
+  W / S — throttle up / down<br>
+  &uarr; / &darr; — pitch &nbsp; &larr; / &rarr; — bank &amp; turn<br>
+  A / D — rudder &nbsp;·&nbsp; C — camera &nbsp;·&nbsp; M — sound<br>
+  Drag mouse — look &nbsp;·&nbsp; Wheel — zoom<br>
+  R — restart &nbsp;·&nbsp; P — pause
+</div>
+
+<div id="overlay">
+  <div class="card">
+    <h1>SKYLINE ISLES</h1>
+    <h2>CORAL RUN &middot; KEPULAUAN KARANG BIRU</h2>
+    <p>You are flying the <b>Kestrel-9</b>, a little island-hopper, over the Blue Coral Isles.
+       Thread all <b>5 glowing rings</b> around the lagoon, then bring her home:
+       land gently on <b>runway 09</b> at Karang Airfield before the fuel runs out.</p>
+    <p class="keys">W/S throttle &nbsp;·&nbsp; Arrow keys pitch &amp; bank &nbsp;·&nbsp; A/D rudder<br>
+       C switches chase / cockpit &nbsp;·&nbsp; drag the mouse to look around</p>
+    <p style="font-size:13px;color:#9fd8ff">Watch your speed: too slow and she stalls. Too hard a landing and she breaks.
+       Smooth flying scores best.</p>
+    <button id="fly-button">TAKE OFF &nbsp;&#9654;</button>
+  </div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
